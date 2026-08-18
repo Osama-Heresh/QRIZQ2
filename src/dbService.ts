@@ -526,9 +526,18 @@ export async function submitRating(rating: Omit<Rating, 'id' | 'createdAt'>) {
 // 6. Complaints Collection
 // ===============================================================
 
-export function listenToComplaints(callback: (complaints: Complaint[], error?: string) => void) {
+export function listenToComplaints(
+  currentUser: User | null,
+  callback: (complaints: Complaint[], error?: string) => void
+) {
   const complaintsRef = collection(db, 'complaints');
-  const q = query(complaintsRef, orderBy('createdAt', 'desc'));
+  let q = query(complaintsRef, orderBy('createdAt', 'desc'));
+  
+  // If not admin, restrict query to the user's own complaints
+  if (currentUser && currentUser.role !== 'admin') {
+    q = query(complaintsRef, where('userId', '==', currentUser.id), orderBy('createdAt', 'desc'));
+  }
+
   return onSnapshot(q, (snapshot) => {
     const complaints: Complaint[] = [];
     snapshot.forEach((doc) => {

@@ -24,6 +24,7 @@ import {
   isProductionMode,
   seedDatabaseIfEmpty,
   listenToUsers,
+  listenToApprovedProviders,
   listenToJobs,
   listenToComplaints,
   listenToSponsors,
@@ -44,6 +45,7 @@ export default function App() {
   const appMode: AppMode = isProd ? 'production' : 'demo';
   
   const [allUsers, setAllUsers] = useState<User[]>([]);
+  const [publicProviders, setPublicProviders] = useState<User[]>([]);
   const [allJobs, setAllJobs] = useState<JobPost[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
@@ -55,59 +57,7 @@ export default function App() {
 
   // Initialize and synchronise with Firestore in Real-Time
   useEffect(() => {
-    // 1. In Demo mode only, populate missing examples
-    if (!isProd) {
-      seedDatabaseIfEmpty();
-    }
-
-    // 2. Listen to users collection (scoped by role for security)
-    const unsubscribeUsers = listenToUsers(currentUser, (users, err) => {
-      if (err) {
-        setDbError(err);
-      } else {
-        setDbError(null);
-      }
-
-      if (isProd) {
-        // In Production: strictly real data, no demo fallback
-        setAllUsers(users);
-      } else {
-        // In Demo: fallback to presentation data if empty
-        setAllUsers(users.length > 0 ? users : INITIAL_USERS);
-      }
-    });
-
-    // 3. Listen to jobs collection
-    const unsubscribeJobs = listenToJobs((jobs, err) => {
-      if (err && isProd) setDbError(err);
-      if (isProd) {
-        setAllJobs(jobs);
-      } else {
-        setAllJobs(jobs.length > 0 ? jobs : INITIAL_JOBS);
-      }
-    });
-
-    // 4. Listen to complaints collection
-    const unsubscribeComplaints = listenToComplaints((complaintsList, err) => {
-      if (err && isProd) setDbError(err);
-      if (isProd) {
-        setComplaints(complaintsList);
-      } else {
-        setComplaints(complaintsList.length > 0 ? complaintsList : INITIAL_COMPLAINTS);
-      }
-    });
-
-    // 5. Listen to sponsors collection
-    const unsubscribeSponsors = listenToSponsors((sps, err) => {
-      if (err && isProd) setDbError(err);
-      if (isProd) {
-        setSponsors(sps);
-      } else {
-        setSponsors(sps.length > 0 ? sps : INITIAL_SPONSORS);
-      }
-    });
-
-    // 6. Listen to Firebase Authentication State
+    // 1. Listen to Firebase Authentication State
     const unsubscribeAuth = auth.onAuthStateChanged(async (firebaseUser) => {
       if (firebaseUser) {
         try {
@@ -137,8 +87,12 @@ export default function App() {
               status: 'pending',
               createdAt: new Date().toISOString().split('T')[0]
             };
-            await saveUserProfile(fallbackProfile);
-            setCurrentUser(fallbackProfile);
+            try {
+              await saveUserProfile(fallbackProfile);
+              setCurrentUser(fallbackProfile);
+            } catch (err) {
+              console.warn('Could not auto-provision profile:', err);
+            }
           }
         } else {
           setCurrentUser(null);
@@ -150,14 +104,108 @@ export default function App() {
       }
     });
 
+    // 2. Listen to public approved providers directory
+    const unsubscribeProviders = listenToApprovedProviders((provList) => {
+      const converted: User[] = provList.map(p => ({
+        id: p.id,
+        name: p.name,
+        role: 'provider' as const,
+        clan: p.clan,
+        family: p.family || p.name.split(' ').pop() || 'قلقيلية',
+        phone: p.publicPhone || '',
+        email: '',
+        location: p.location,
+        country: p.country,
+        status: p.status,
+        serviceTitle: p.serviceTitle,
+        serviceCategory: p.serviceCategory,
+        serviceDescription: p.serviceDescription,
+        discountPercentage: p.discountPercentage,
+        rating: p.rating,
+        ratingCount: p.ratingCount,
+        approvedBy: p.approvedBy,
+        approvedAt: p.approvedAt,
+        createdAt: p.createdAt
+      }));
+      setPublicProviders(converted);
+    });
+
+    // 3. Listen to public jobs collection
+    const unsubscribeJobs = listenToJobs((jobs, err) => {
+      if (err && isProd) setDbError(err);
+      if (isProd) {
+        setAllJobs(jobs);
+      } else {
+        setAllJobs(jobs.length > 0 ? jobs : INITIAL_JOBS);
+      }
+    });
+
+    // 4. Listen to public sponsors collection
+    const unsubscribeSponsors = listenToSponsors((sps, err) => {
+      if (err && isProd) setDbError(err);
+      if (isProd) {
+        setSponsors(sps);
+      } else {
+        setSponsors(sps.length > 0 ? sps : INITIAL_SPONSORS);
+      }
+    });
+
     return () => {
-      unsubscribeUsers();
-      unsubscribeJobs();
-      unsubscribeComplaints();
-      unsubscribeSponsors();
       unsubscribeAuth();
+      unsubscribeProviders();
+      unsubscribeJobs();
+      unsubscribeSponsors();
     };
-  }, [isProd, currentUser?.id, currentUser?.role]);
+  }, [isProd]);
+
+  // Role-scoped collection listeners (users & complaints)
+  useEffect(() => {
+    let unsubscribeUsers: (() => void) | null = null;
+    let unsubscribeComplaints: (() => void) | null = null;
+
+    // Only subscribe to users collection if user has admin/supervisor privileges
+    if (currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor')) {
+      unsubscribeUsers = listenToUsers(currentUser, (users, err) => {
+        if (err && isProd) {
+          setDbError(err);
+        } else {
+          setDbError(null);
+        }
+
+        if (isProd) {
+          setAllUsers(users);
+        } else {
+          setAllUsers(users.length > 0 ? users : INITIAL_USERS);
+        }
+      });
+    } else {
+      // For unauthenticated/regular seekers in production, keep existing user profile if loaded
+      if (currentUser) {
+        setAllUsers([currentUser]);
+      } else {
+        setAllUsers(isProd ? [] : INITIAL_USERS);
+      }
+    }
+
+    // Only subscribe to complaints if authenticated
+    if (currentUser) {
+      unsubscribeComplaints = listenToComplaints(currentUser, (complaintsList, err) => {
+        if (err && isProd) setDbError(err);
+        if (isProd) {
+          setComplaints(complaintsList);
+        } else {
+          setComplaints(complaintsList.length > 0 ? complaintsList : INITIAL_COMPLAINTS);
+        }
+      });
+    } else {
+      setComplaints(isProd ? [] : INITIAL_COMPLAINTS);
+    }
+
+    return () => {
+      if (unsubscribeUsers) unsubscribeUsers();
+      if (unsubscribeComplaints) unsubscribeComplaints();
+    };
+  }, [isProd, currentUser?.id, currentUser?.role, currentUser?.clan]);
 
   // Synchronise currently logged-in user with their live DB profile
   useEffect(() => {
@@ -422,7 +470,11 @@ export default function App() {
         {/* Tab routed views */}
         {activeTab === 'directory' && (
           <SearchDashboard
-            allUsers={allUsers}
+            allUsers={
+              currentUser && (currentUser.role === 'admin' || currentUser.role === 'supervisor')
+                ? allUsers
+                : (publicProviders.length > 0 ? publicProviders : allUsers)
+            }
             currentUser={currentUser}
             sponsors={sponsors}
             onOpenRegister={() => setShowRegisterModal(true)}
