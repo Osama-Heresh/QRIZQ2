@@ -1,0 +1,507 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private member profile for clan members, supervisors, and administrators",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Firebase Auth UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full legal name"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["seeker", "provider", "supervisor", "admin"],
+          "description": "System access role"
+        },
+        "clan": {
+          "type": "string",
+          "enum": ["نزال", "شريم", "داوود", "زيد"],
+          "description": "Major clan / Hamoula"
+        },
+        "family": {
+          "type": "string",
+          "description": "Branch / sub-family name"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Private contact phone number"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Private email address"
+        },
+        "location": {
+          "type": "string",
+          "description": "City / neighborhood of residence"
+        },
+        "country": {
+          "type": "string",
+          "description": "Country of residence"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Approval status"
+        },
+        "approvedBy": {
+          "type": "string",
+          "description": "UID of supervisor or admin who validated the profile"
+        },
+        "approvedAt": {
+          "type": "string",
+          "description": "Timestamp when profile was approved"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Account registration timestamp"
+        }
+      },
+      "required": ["id", "name", "role", "clan", "family", "phone", "email", "status", "createdAt"]
+    },
+    "Provider": {
+      "title": "Provider",
+      "description": "Public provider profiles visible to users in directory and search",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique provider record ID"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "UID of the provider owner"
+        },
+        "name": {
+          "type": "string",
+          "description": "Provider display name"
+        },
+        "family": {
+          "type": "string",
+          "description": "Sub-family name"
+        },
+        "clan": {
+          "type": "string",
+          "enum": ["نزال", "شريم", "داوود", "زيد"],
+          "description": "Clan affiliation"
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Business or workshop name"
+        },
+        "serviceTitle": {
+          "type": "string",
+          "description": "Service or profession title"
+        },
+        "serviceCategory": {
+          "type": "string",
+          "description": "Service trade or specialty"
+        },
+        "serviceDescription": {
+          "type": "string",
+          "description": "Detailed offer description"
+        },
+        "location": {
+          "type": "string",
+          "description": "City or work area"
+        },
+        "country": {
+          "type": "string",
+          "description": "Country of operation"
+        },
+        "publicPhone": {
+          "type": "string",
+          "description": "Public contact phone"
+        },
+        "publicWhatsApp": {
+          "type": "string",
+          "description": "Public WhatsApp contact"
+        },
+        "discountPercentage": {
+          "type": "number",
+          "description": "Discount percentage for fellow clan members"
+        },
+        "rating": {
+          "type": "number",
+          "description": "Aggregate rating average"
+        },
+        "ratingCount": {
+          "type": "number",
+          "description": "Number of validated ratings"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Approval status for public directory listing"
+        },
+        "approvedBy": {
+          "type": "string",
+          "description": "UID of supervisor or admin who approved the listing"
+        },
+        "approvedAt": {
+          "type": "string",
+          "description": "Date/timestamp of approval"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Last update timestamp"
+        }
+      },
+      "required": ["id", "ownerUid", "name", "clan", "serviceTitle", "serviceCategory", "serviceDescription", "status", "createdAt"]
+    },
+    "JobPost": {
+      "title": "JobPost",
+      "description": "Job vacancies and recruitment postings",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique job post ID"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "UID of the job creator"
+        },
+        "publisherId": {
+          "type": "string",
+          "description": "Publisher UID"
+        },
+        "publisherName": {
+          "type": "string",
+          "description": "Publisher name"
+        },
+        "publisherClan": {
+          "type": "string",
+          "enum": ["نزال", "شريم", "داوود", "زيد"],
+          "description": "Clan of the publisher"
+        },
+        "title": {
+          "type": "string",
+          "description": "Job title"
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Company or business name"
+        },
+        "category": {
+          "type": "string",
+          "description": "Job category"
+        },
+        "location": {
+          "type": "string",
+          "description": "Job city location"
+        },
+        "country": {
+          "type": "string",
+          "description": "Country of the vacancy"
+        },
+        "salary": {
+          "type": "string",
+          "description": "Salary details"
+        },
+        "description": {
+          "type": "string",
+          "description": "Job description"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        }
+      },
+      "required": ["id", "publisherId", "publisherName", "publisherClan", "title", "businessName", "category", "location", "description", "phone", "createdAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Private candidate applications for posted jobs",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique application ID"
+        },
+        "jobId": {
+          "type": "string",
+          "description": "Target job ID"
+        },
+        "jobTitle": {
+          "type": "string",
+          "description": "Job title"
+        },
+        "jobOwnerUid": {
+          "type": "string",
+          "description": "UID of the employer who posted the job"
+        },
+        "applicantUid": {
+          "type": "string",
+          "description": "UID of the applicant"
+        },
+        "applicantName": {
+          "type": "string",
+          "description": "Applicant full name"
+        },
+        "applicantPhone": {
+          "type": "string",
+          "description": "Applicant contact phone"
+        },
+        "applicantNotes": {
+          "type": "string",
+          "description": "Applicant summary and cover notes"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "reviewed", "accepted", "rejected"],
+          "description": "Application status"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Application timestamp"
+        }
+      },
+      "required": ["id", "jobId", "jobOwnerUid", "applicantUid", "applicantName", "applicantPhone", "createdAt"]
+    },
+    "Rating": {
+      "title": "Rating",
+      "description": "Verified member reviews and star ratings for providers",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique rating ID"
+        },
+        "providerId": {
+          "type": "string",
+          "description": "Provider ID or document ID"
+        },
+        "providerOwnerUid": {
+          "type": "string",
+          "description": "UID of the provider being rated"
+        },
+        "reviewerUid": {
+          "type": "string",
+          "description": "UID of the reviewer"
+        },
+        "reviewerName": {
+          "type": "string",
+          "description": "Name of reviewer"
+        },
+        "rating": {
+          "type": "number",
+          "description": "Rating score between 1 and 5"
+        },
+        "review": {
+          "type": "string",
+          "description": "Optional review text"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Review submission timestamp"
+        }
+      },
+      "required": ["id", "providerId", "reviewerUid", "rating", "createdAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Community feedback, proposals, and dispute submissions",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique complaint ID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Sender name"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Sender phone number"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Sender email"
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of sender if authenticated"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["complaint", "suggestion"],
+          "description": "Submission category"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject line"
+        },
+        "content": {
+          "type": "string",
+          "description": "Message content"
+        },
+        "targetProviderId": {
+          "type": "string",
+          "description": "Target provider ID if relevant"
+        },
+        "targetProviderName": {
+          "type": "string",
+          "description": "Target provider name"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "resolved"],
+          "description": "Resolution status"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Administrative resolution notes (private)"
+        }
+      },
+      "required": ["id", "name", "phone", "email", "type", "subject", "content", "createdAt", "status"]
+    },
+    "Sponsor": {
+      "title": "Sponsor",
+      "description": "Commercial partners and banner sponsorships",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique sponsor ID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Sponsor brand name"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["diamond", "platinum", "gold", "silver", "bronze"],
+          "description": "Sponsorship level"
+        },
+        "logoUrl": {
+          "type": "string",
+          "description": "Logo URL"
+        },
+        "websiteUrl": {
+          "type": "string",
+          "description": "Destination link"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"],
+          "description": "Campaign status"
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Start date"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "End date"
+        },
+        "totalViews": {
+          "type": "number",
+          "description": "View impressions"
+        },
+        "totalClicks": {
+          "type": "number",
+          "description": "Click count"
+        }
+      },
+      "required": ["id", "name", "tier", "logoUrl", "websiteUrl", "status", "startDate", "endDate"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and administrative audit log events",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique log event ID"
+        },
+        "actorUid": {
+          "type": "string",
+          "description": "UID of the operator who executed the action"
+        },
+        "actorName": {
+          "type": "string",
+          "description": "Name of the operator"
+        },
+        "actorRole": {
+          "type": "string",
+          "description": "Role of the operator"
+        },
+        "action": {
+          "type": "string",
+          "description": "Event action (e.g. approve_user, reject_user, update_role, delete_user, resolve_complaint)"
+        },
+        "targetId": {
+          "type": "string",
+          "description": "Identifier of the target entity"
+        },
+        "targetType": {
+          "type": "string",
+          "description": "Type of target entity (user, provider, job, complaint, sponsor)"
+        },
+        "details": {
+          "type": "string",
+          "description": "Detailed log description"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "ISO timestamp"
+        }
+      },
+      "required": ["id", "actorUid", "action", "targetId", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private member profiles (accessible only by owner, clan supervisor, or admin)"
+    },
+    "/providers/{providerId}": {
+      "schema": { "$ref": "#/entities/Provider" },
+      "description": "Public provider and craft business directory"
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobPost" },
+      "description": "Job recruitment vacancies"
+    },
+    "/jobApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/JobApplication" },
+      "description": "Private candidate job applications"
+    },
+    "/ratings/{ratingId}": {
+      "schema": { "$ref": "#/entities/Rating" },
+      "description": "Individual verified member reviews and scores"
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Community suggestions and complaints"
+    },
+    "/sponsors/{sponsorId}": {
+      "schema": { "$ref": "#/entities/Sponsor" },
+      "description": "Sponsors and promotional campaigns"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only administrative audit trails"
+    }
+  }
+}

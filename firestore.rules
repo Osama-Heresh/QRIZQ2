@@ -1,0 +1,257 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny all access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email in ['myflyai@gmail.com', 'admin@takhy.com', 'admin@qrizq.com']) ||
+        (request.auth.token.role == 'admin') ||
+        (userExists(request.auth.uid) && getUserData(request.auth.uid).role == 'admin')
+      );
+    }
+
+    function isSupervisor() {
+      return isSignedIn() && userExists(request.auth.uid) && getUserData(request.auth.uid).role == 'supervisor';
+    }
+
+    function isSupervisorForClan(clanName) {
+      return isSupervisor() && getUserData(request.auth.uid).clan == clanName;
+    }
+
+    // ===============================================================
+    // 1. Private User Profiles (users collection)
+    // ===============================================================
+    match /users/{userId} {
+      // Private data: only self, clan supervisor (for their clan members), or platform admin
+      allow read: if (
+        isOwner(userId) ||
+        isAdmin() ||
+        (isSupervisor() && getUserData(request.auth.uid).clan == resource.data.clan)
+      );
+
+      // New users create their own profile with 'pending' status and non-privileged role
+      allow create: if (
+        (
+          isOwner(userId) &&
+          request.resource.data.id == userId &&
+          request.resource.data.status == 'pending' &&
+          (request.resource.data.role == 'seeker' || request.resource.data.role == 'provider') &&
+          request.resource.data.clan in ['نزال', 'شريم', 'داوود', 'زيد']
+        ) || isAdmin()
+      );
+
+      // Updates restricted by RBAC
+      allow update: if (
+        // Admin full edit
+        isAdmin()
+      ) || (
+        // Supervisor can only approve/reject pending members in their clan and must sign with their own UID
+        isSupervisorForClan(resource.data.clan) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'approvedBy', 'approvedAt']) &&
+        request.resource.data.approvedBy == request.auth.uid
+      ) || (
+        // User updating profile without privilege escalation
+        isOwner(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'approvedBy', 'approvedAt', 'id', 'createdAt', 'email', 'clan'])
+      );
+
+      // Deletion by owner or admin only
+      allow delete: if isAdmin() || isOwner(userId);
+    }
+
+    // ===============================================================
+    // 2. Public Provider Directory (providers collection)
+    // ===============================================================
+    match /providers/{providerId} {
+      // Public directory shows approved providers. Owners, supervisors, and admins can view pending listings
+      allow read: if (
+        resource.data.status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        (isSupervisor() && getUserData(request.auth.uid).clan == resource.data.clan)
+      );
+
+      // Creation by authenticated provider owner (starts as pending) or admin
+      allow create: if (
+        (
+          isSignedIn() &&
+          request.resource.data.ownerUid == request.auth.uid &&
+          request.resource.data.status == 'pending'
+        ) || isAdmin()
+      );
+
+      // Updates
+      allow update: if (
+        isAdmin()
+      ) || (
+        // Supervisor approves/rejects provider in their clan
+        isSupervisorForClan(resource.data.clan) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'approvedBy', 'approvedAt', 'updatedAt']) &&
+        request.resource.data.approvedBy == request.auth.uid
+      ) || (
+        // Provider edits their own business listing details without altering status or rating metrics
+        isSignedIn() &&
+        resource.data.ownerUid == request.auth.uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'approvedBy', 'approvedAt', 'ownerUid', 'rating', 'ratingCount', 'id', 'clan'])
+      );
+
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+    }
+
+    // ===============================================================
+    // 3. Jobs Collection
+    // ===============================================================
+    match /jobs/{jobId} {
+      allow read: if true;
+
+      allow create: if (
+        isSignedIn() &&
+        (request.resource.data.ownerUid == request.auth.uid || request.resource.data.publisherId == request.auth.uid || isAdmin())
+      );
+
+      allow update: if (
+        isAdmin() ||
+        (
+          isSignedIn() &&
+          (resource.data.ownerUid == request.auth.uid || resource.data.publisherId == request.auth.uid) &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id', 'ownerUid', 'publisherId'])
+        )
+      );
+
+      allow delete: if (
+        isAdmin() ||
+        (isSignedIn() && (resource.data.ownerUid == request.auth.uid || resource.data.publisherId == request.auth.uid))
+      );
+    }
+
+    // ===============================================================
+    // 4. Job Applications Collection (jobApplications)
+    // ===============================================================
+    match /jobApplications/{applicationId} {
+      // Private: visible only to applicant, the employer (job owner), or admin
+      allow read: if (
+        isAdmin() ||
+        (isSignedIn() && (resource.data.applicantUid == request.auth.uid || resource.data.jobOwnerUid == request.auth.uid))
+      );
+
+      // Applicant submits their application
+      allow create: if (
+        isSignedIn() &&
+        request.resource.data.applicantUid == request.auth.uid
+      );
+
+      // Status updates by employer or admin; details update by applicant
+      allow update: if (
+        isAdmin() ||
+        (
+          isSignedIn() &&
+          resource.data.jobOwnerUid == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        ) ||
+        (
+          isSignedIn() &&
+          resource.data.applicantUid == request.auth.uid &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id', 'jobId', 'applicantUid', 'jobOwnerUid'])
+        )
+      );
+
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.applicantUid == request.auth.uid);
+    }
+
+    // ===============================================================
+    // 5. Verified Ratings Collection (ratings)
+    // ===============================================================
+    match /ratings/{ratingId} {
+      allow read: if true;
+
+      // Authenticated users can rate a provider (cannot rate self; score 1-5)
+      allow create: if (
+        isSignedIn() &&
+        request.resource.data.reviewerUid == request.auth.uid &&
+        request.resource.data.reviewerUid != request.resource.data.providerOwnerUid &&
+        request.resource.data.rating >= 1 &&
+        request.resource.data.rating <= 5
+      );
+
+      allow update: if (
+        isAdmin() ||
+        (
+          isSignedIn() &&
+          resource.data.reviewerUid == request.auth.uid &&
+          request.resource.data.rating >= 1 &&
+          request.resource.data.rating <= 5 &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id', 'providerId', 'providerOwnerUid', 'reviewerUid'])
+        )
+      );
+
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.reviewerUid == request.auth.uid);
+    }
+
+    // ===============================================================
+    // 6. Complaints & Proposals Collection
+    // ===============================================================
+    match /complaints/{complaintId} {
+      allow create: if true;
+
+      // Read restricted to Admins and the original submitter
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      // Resolution & admin notes restricted to Admin
+      allow update, delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // 7. Sponsors Collection
+    // ===============================================================
+    match /sponsors/{sponsorId} {
+      allow read: if true;
+
+      // Allow metrics increment only
+      allow update: if (
+        isAdmin() ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalViews', 'totalClicks'])
+      );
+
+      allow create, delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // 8. Audit Logs Collection (auditLogs)
+    // ===============================================================
+    match /auditLogs/{logId} {
+      // Only admins can inspect audit logs
+      allow read: if isAdmin();
+
+      // Append-only logs created by authenticated users/operators
+      allow create: if (
+        isSignedIn() &&
+        request.resource.data.actorUid == request.auth.uid
+      );
+
+      // Immutable: never update or delete audit events
+      allow update, delete: if false;
+    }
+  }
+}
